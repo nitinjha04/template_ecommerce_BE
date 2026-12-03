@@ -12,6 +12,8 @@ old.env
 .env.production
 
 web2.pem
+.github-deploy-key.pem
+*.pem
 
 dist
 
