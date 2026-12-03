@@ -1,7 +1,7 @@
 import { FilterQuery } from 'mongoose';
 import { Store, IStore } from '../models/Store.model';
 import { ApiError } from '../utils/ApiError';
-import { env } from '../config/env';
+import { env, resolveStoreDomainAliasTarget } from '../config/env';
 import { normalizeStoreDomain } from '../utils/storeDomain';
 import { slugify } from '../utils/slug';
 
@@ -10,6 +10,7 @@ export type StoreDto = {
   name: string;
   slug: string;
   domain: string;
+  domainAliases: string[];
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -20,6 +21,7 @@ const toDto = (doc: IStore): StoreDto => ({
   name: doc.name,
   slug: doc.slug,
   domain: doc.domain,
+  domainAliases: doc.domainAliases ?? [],
   isActive: doc.isActive,
   createdAt: doc.createdAt,
   updatedAt: doc.updatedAt,
@@ -48,7 +50,20 @@ export class StoreService {
       domain = normalizeStoreDomain(env.defaultStoreDomain);
     }
 
-    const store = await Store.findOne({ domain, isActive: { $ne: false } }).exec();
+    // Env alias first: anishquishop.in=clauneckstore.in → same catalog (no product copy)
+    const aliasTarget = resolveStoreDomainAliasTarget(domain);
+    if (aliasTarget) {
+      const byPrimary = await Store.findOne({
+        domain: normalizeStoreDomain(aliasTarget),
+        isActive: { $ne: false },
+      }).exec();
+      if (byPrimary) return toDto(byPrimary);
+    }
+
+    const store = await Store.findOne({
+      isActive: { $ne: false },
+      $or: [{ domain }, { domainAliases: domain }],
+    }).exec();
     return store ? toDto(store) : null;
   }
 
@@ -89,7 +104,11 @@ export class StoreService {
       ? slugify(data.slug)
       : await ensureUniqueSlug(name);
 
-    const existingDomain = await Store.findOne({ domain }).select('_id').lean();
+    const existingDomain = await Store.findOne({
+      $or: [{ domain }, { domainAliases: domain }],
+    })
+      .select('_id')
+      .lean();
     if (existingDomain) throw new ApiError(409, 'Domain is already used by another store');
 
     const existingSlug = await Store.findOne({ slug }).select('_id').lean();

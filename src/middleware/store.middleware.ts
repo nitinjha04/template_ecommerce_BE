@@ -46,10 +46,14 @@ export const resolveStore = asyncHandler(
       throw new ApiError(404, 'Store not found for this domain');
     }
 
+    // Prefer the request hostname so payments/emails can key off the public domain
+    // while products/categories still use this store's ObjectId (shared catalog).
+    const publicDomain = domain || store.domain;
+
     req.store = {
       id: store.id,
       slug: store.slug,
-      domain: store.domain,
+      domain: publicDomain,
       name: store.name,
     };
 
@@ -57,7 +61,7 @@ export const resolveStore = asyncHandler(
       {
         storeId: store.id,
         storeSlug: store.slug,
-        storeDomain: store.domain,
+        storeDomain: publicDomain,
         storeName: store.name,
       },
       () => next()

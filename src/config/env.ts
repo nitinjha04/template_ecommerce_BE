@@ -106,6 +106,38 @@ export const env = {
     (process.env.DEFAULT_STORE_DOMAIN ?? "dulhaniya.vercel.app").trim().toLowerCase(),
 };
 
+/**
+ * Map extra hostnames → primary store domain.
+ * Same catalog/products without duplicating rows.
+ * Format: alias=primaryDomain;alias2=primaryDomain
+ * Example: anishquishop.in=clauneckstore.in;anishqui.in=clauneckstore.in
+ */
+const parseStoreDomainAliases = (): ReadonlyMap<string, string> => {
+  const raw = (process.env.STORE_DOMAIN_ALIASES ?? "").trim();
+  const map = new Map<string, string>();
+  if (!raw) return map;
+
+  for (const entry of raw.split(";")) {
+    const eqIdx = entry.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const alias = normalizeStoreDomain(entry.slice(0, eqIdx));
+    const target = entry.slice(eqIdx + 1).trim().toLowerCase();
+    if (!alias || !target) continue;
+    map.set(alias, target);
+  }
+  return map;
+};
+
+const storeDomainAliases = parseStoreDomainAliases();
+
+/** Resolve env alias target for a request hostname (domain or store id), if any. */
+export const resolveStoreDomainAliasTarget = (
+  domain?: string
+): string | undefined => {
+  if (!domain) return undefined;
+  return storeDomainAliases.get(normalizeStoreDomain(domain));
+};
+
 const isPlaceholder = (value: string): boolean =>
   /your_|changeme|example|placeholder/i.test(value);
 

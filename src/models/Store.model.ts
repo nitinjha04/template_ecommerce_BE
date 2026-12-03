@@ -5,6 +5,11 @@ export interface IStore extends Document {
   slug: string;
   /** Primary hostname without protocol (e.g. dulhaniya.vercel.app) */
   domain: string;
+  /**
+   * Extra hostnames that resolve to this store (same products/categories).
+   * Use when a new domain should share catalog without duplicating data.
+   */
+  domainAliases: string[];
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -34,6 +39,18 @@ const storeSchema = new Schema<IStore>(
       trim: true,
       index: true,
     },
+    domainAliases: {
+      type: [String],
+      default: [],
+      set: (values: string[]) =>
+        Array.from(
+          new Set(
+            (values ?? [])
+              .map((v) => String(v ?? '').trim().toLowerCase())
+              .filter(Boolean)
+          )
+        ),
+    },
     isActive: { type: Boolean, default: true, index: true },
   },
   {
@@ -49,5 +66,7 @@ const storeSchema = new Schema<IStore>(
     },
   }
 );
+
+storeSchema.index({ domainAliases: 1 });
 
 export const Store = mongoose.model<IStore>('Store', storeSchema);
