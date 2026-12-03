@@ -13,7 +13,8 @@ import {
 
 const app = express();
 const uploadsDir = path.join(process.cwd(), "uploads");
-const allowedOrigins = env.corsOrigin ?? [];
+/** Built in env.ts from CORS_ORIGIN + FRONTEND_URL + STORE_FRONTEND_URLS (www twins included). */
+const allowedOrigins = new Set(env.corsOrigin ?? []);
 
 /** Browser return + gateway webhooks must never fail CORS (PayU/Razorpay/etc.). */
 const isPaymentGatewayPath = (url = ""): boolean =>
@@ -36,7 +37,7 @@ app.use((req, res, next) => {
   return cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
+      if (allowedOrigins.has(origin)) return callback(null, true);
       return callback(null, false);
     },
     credentials: true,

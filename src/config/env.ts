@@ -11,13 +11,109 @@ for (const key of required) {
   }
 }
 
+const isLocalOrIpHostname = (host: string): boolean =>
+  host === "localhost" ||
+  host.endsWith(".localhost") ||
+  /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+
+/**
+ * Normalize an origin and add the www ↔ apex twin.
+ * One env entry (e.g. https://casaq.in) is enough for both casaq.in and www.casaq.in CORS.
+ * Skips localhost / bare IPs where www does not apply.
+ */
+const expandOriginVariants = (raw: string): string[] => {
+  const trimmed = raw.trim().replace(/\/$/, "");
+  if (!trimmed) return [];
+
+  let origin = trimmed;
+  if (!/^https?:\/\//i.test(origin)) {
+    origin = `https://${origin}`;
+  }
+
+  try {
+    const url = new URL(origin);
+    const protocol = url.protocol.toLowerCase();
+    if (protocol !== "http:" && protocol !== "https:") return [trimmed];
+
+    const host = url.hostname.toLowerCase();
+    if (!host || isLocalOrIpHostname(host)) {
+      const port = url.port ? `:${url.port}` : "";
+      return [`${protocol}//${host}${port}`];
+    }
+
+    const apex = host.startsWith("www.") ? host.slice(4) : host;
+    const www = `www.${apex}`;
+    const port = url.port ? `:${url.port}` : "";
+    return [`${protocol}//${apex}${port}`, `${protocol}//${www}${port}`];
+  } catch {
+    return [trimmed];
+  }
+};
+
+const addOriginVariants = (bucket: Set<string>, raw?: string): void => {
+  if (!raw?.trim()) return;
+  for (const part of raw.split(",")) {
+    for (const variant of expandOriginVariants(part)) {
+      bucket.add(variant);
+    }
+  }
+};
+
+/** Public storefront URL used for PayPro return / success redirects. */
+const parseStoreFrontendUrls = (): ReadonlyMap<string, string> => {
+  const raw = (process.env.STORE_FRONTEND_URLS ?? "").trim();
+  const map = new Map<string, string>();
+  if (!raw) return map;
+
+  for (const entry of raw.split(";")) {
+    const eqIdx = entry.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const domain = normalizeStoreDomain(entry.slice(0, eqIdx));
+    let origin = entry.slice(eqIdx + 1).trim().replace(/\/$/, "");
+    if (!domain || !origin) continue;
+    if (!/^https?:\/\//i.test(origin)) {
+      origin = `https://${origin}`;
+    }
+    map.set(domain, origin.replace(/\/$/, ""));
+  }
+  return map;
+};
+
+const storeFrontendUrls = parseStoreFrontendUrls();
+
+/**
+ * CORS allowlist:
+ * - CORS_ORIGIN → extras (localhost, Vercel previews, one-offs)
+ * - FRONTEND_URL → legacy multi-value lists still accepted
+ * - STORE_FRONTEND_URLS → each storefront (preferred source of truth for live shops)
+ *
+ * www / non-www variants are added automatically for every https origin.
+ * For a new custom-domain shop you usually only need STORE_FRONTEND_URLS once.
+ */
+const buildCorsOrigins = (): string[] => {
+  const origins = new Set<string>();
+
+  addOriginVariants(origins, process.env.CORS_ORIGIN);
+  addOriginVariants(origins, process.env.FRONTEND_URL);
+
+  for (const [domain, origin] of storeFrontendUrls) {
+    addOriginVariants(origins, origin);
+    if (!domain.includes("localhost") && !isLocalOrIpHostname(domain)) {
+      addOriginVariants(origins, `https://${domain}`);
+    }
+  }
+
+  return [...origins];
+};
+
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
   port: Number(process.env.PORT) || 5000,
   mongodbUri: process.env.MONGODB_URI!,
   jwtSecret: process.env.JWT_SECRET!,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
-  corsOrigin: process.env.CORS_ORIGIN?.split(",").map((o) => o.trim()),
+  /** Deduped allowlist with automatic www ↔ apex pairs. */
+  corsOrigin: buildCorsOrigins(),
   dsaGateway: {
     merchantId: process.env.MERCHANT_ID ?? "",
     privateKey: process.env.PRIVATE_KEY ?? "",
@@ -99,6 +195,11 @@ export const env = {
       ""
     ).trim(),
   },
+  /**
+   * Global storefront fallback only (emails / unknown-domain redirects).
+   * Prefer a single URL — not a list of every shop. Per-store origins live in STORE_FRONTEND_URLS.
+   * (Comma-separated values are still accepted for CORS merging; only the first is used here.)
+   */
   frontendUrl:
     process.env.FRONTEND_URL?.split(",")[0]?.trim() || "http://localhost:5173",
   /** Hostname used when Origin is localhost or missing (multi-store). */
@@ -159,28 +260,6 @@ export const getApiPublicOrigin = (): string => {
   if (fromEnv) return fromEnv.replace(/\/$/, "");
   return `http://localhost:${env.port}`;
 };
-
-/** Public storefront URL used for PayPro return / success redirects. */
-const parseStoreFrontendUrls = (): ReadonlyMap<string, string> => {
-  const raw = (process.env.STORE_FRONTEND_URLS ?? "").trim();
-  const map = new Map<string, string>();
-  if (!raw) return map;
-
-  for (const entry of raw.split(";")) {
-    const eqIdx = entry.indexOf("=");
-    if (eqIdx <= 0) continue;
-    const domain = normalizeStoreDomain(entry.slice(0, eqIdx));
-    let origin = entry.slice(eqIdx + 1).trim().replace(/\/$/, "");
-    if (!domain || !origin) continue;
-    if (!/^https?:\/\//i.test(origin)) {
-      origin = `https://${origin}`;
-    }
-    map.set(domain, origin.replace(/\/$/, ""));
-  }
-  return map;
-};
-
-const storeFrontendUrls = parseStoreFrontendUrls();
 
 /**
  * Storefront origin for redirects.
