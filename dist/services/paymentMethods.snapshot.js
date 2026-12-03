@@ -25,11 +25,13 @@ const getPaymentMethodsSnapshot = (storeDomain) => {
     const razorpay = Boolean(rzpCreds) || (0, env_1.isRazorpayConfigured)();
     const cashfree = Boolean(cfCreds) || (0, env_1.isCashfreeConfigured)();
     const payu = Boolean(payuCreds) || (0, env_1.isPayuConfigured)();
-    const dsa = (0, env_1.isDsaGatewayConfigured)();
     const keyId = rzpCreds?.keyId ?? ((0, env_1.isRazorpayConfigured)() ? env_1.env.razorpay.keyId : undefined);
     const appId = cfCreds?.appId ?? ((0, env_1.isCashfreeConfigured)() ? env_1.env.cashfree.appId : undefined);
     const payuKey = payuCreds?.key ?? ((0, env_1.isPayuConfigured)() ? env_1.env.payu.key : undefined);
     const dsaGatewayId = (0, env_1.getDsaGatewayIdForDomain)(storeDomain);
+    // Only show Pay online when this store has an explicit STORE_DSA_GATEWAY_IDS entry.
+    // Unmapped domains (e.g. priyaluxe.com) stay without the online option until assigned.
+    const dsa = (0, env_1.isDsaGatewayConfigured)() && Boolean(dsaGatewayId);
     const dsaLabel = (0, env_1.getDsaGatewayLabelForDomain)(storeDomain);
     return {
         razorpay,
