@@ -16,3 +16,14 @@ web2.pem
 dist
 
 src/scripts/*
+.env
+.env.*
+!.env.example
+
+.env
+.env.*
+!.env.example
+
+.env
+.env.*
+!.env.example

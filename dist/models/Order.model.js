@@ -138,5 +138,5 @@ const orderSchema = new mongoose_1.Schema({
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ email: 1, createdAt: -1 });
 orderSchema.index({ phone: 1, createdAt: -1 });
-orderSchema.index({ orderNumber: 1 });
+// orderNumber already has unique: true on the field — do not add a duplicate index
 exports.Order = mongoose_1.default.model("Order", orderSchema);

@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.EmailService = void 0;
 const brevo_1 = require("../config/brevo");
 const emailTransport_1 = require("../config/emailTransport");
+const mail_1 = require("../config/mail");
 const env_1 = require("../config/env");
 const Store_model_1 = require("../models/Store.model");
 const store_context_1 = require("../context/store.context");
@@ -15,7 +16,7 @@ const signupOtpEmail_1 = require("../emails/signupOtpEmail");
 const signupWelcomeEmail_1 = require("../emails/signupWelcomeEmail");
 const ApiError_1 = require("../utils/ApiError");
 /**
- * Transactional email via Brevo/Sendinblue (HTTPS API).
+ * Transactional email via SMTP (Nodemailer), with optional Brevo fallback.
  */
 class EmailService {
     static getBrandName() {
@@ -61,6 +62,16 @@ class EmailService {
         const from = (0, env_1.getEmailFromForDomain)(storeDomain);
         console.log('[email] Attempting send:', { to, subject, transport, from, storeDomain });
         try {
+            if (transport === 'smtp') {
+                const result = await (0, mail_1.getMailTransporter)().sendMail({
+                    from,
+                    to,
+                    subject,
+                    html,
+                });
+                console.log(`[email] Sent via SMTP: "${subject}" → ${to} (id: ${result.messageId})`);
+                return;
+            }
             if (transport === 'brevo') {
                 const result = await (0, brevo_1.sendViaBrevo)({ to, subject, html, from });
                 console.log(`[email] Sent via Brevo: "${subject}" → ${to} (id: ${result.messageId})`);

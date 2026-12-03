@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.logEmailEnvDiagnostics = exports.isEmailEnabled = exports.getOrderAdminNotificationRecipients = exports.getStoreOrderAdminEmails = exports.resolveDsaGatewayId = exports.getDsaGatewayLabelForDomain = exports.getDsaGatewayIdForDomain = exports.DEFAULT_DSA_PAYMENT_LABEL = exports.getEmailFromForDomain = exports.getEmailFrom = exports.isEmailConfigured = exports.isBrevoConfigured = exports.isPayuConfiguredForDomain = exports.resolvePayuCredentialsByKey = exports.listStorePayuDomains = exports.hasStorePayuMapping = exports.resolvePayuCredentials = exports.isPayuConfigured = exports.isCashfreeConfiguredForDomain = exports.resolveCashfreeCredentialsByAppId = exports.listStoreCashfreeDomains = exports.hasStoreCashfreeMapping = exports.resolveCashfreeCredentials = exports.isCashfreeConfigured = exports.isRazorpayConfiguredForDomain = exports.resolveRazorpayCredentialsByKeyId = exports.listStoreRazorpayDomains = exports.hasStoreRazorpayMapping = exports.resolveRazorpayCredentials = exports.isRazorpayConfigured = exports.isDsaGatewayConfigured = exports.getPaymentReturnUrl = exports.getFrontendOrigin = exports.getApiPublicOrigin = exports.isImageKitConfigured = exports.env = void 0;
+exports.logEmailEnvDiagnostics = exports.isEmailEnabled = exports.getOrderAdminNotificationRecipients = exports.getStoreOrderAdminEmails = exports.resolveDsaGatewayId = exports.getDsaGatewayLabelForDomain = exports.getDsaGatewayIdForDomain = exports.DEFAULT_DSA_PAYMENT_LABEL = exports.getEmailFromForDomain = exports.getEmailFrom = exports.isEmailConfigured = exports.isBrevoConfigured = exports.isSmtpConfigured = exports.isPayuConfiguredForDomain = exports.resolvePayuCredentialsByKey = exports.listStorePayuDomains = exports.hasStorePayuMapping = exports.resolvePayuCredentials = exports.isPayuConfigured = exports.isCashfreeConfiguredForDomain = exports.resolveCashfreeCredentialsByAppId = exports.listStoreCashfreeDomains = exports.hasStoreCashfreeMapping = exports.resolveCashfreeCredentials = exports.isCashfreeConfigured = exports.isRazorpayConfiguredForDomain = exports.resolveRazorpayCredentialsByKeyId = exports.listStoreRazorpayDomains = exports.hasStoreRazorpayMapping = exports.resolveRazorpayCredentials = exports.isRazorpayConfigured = exports.isDsaGatewayConfigured = exports.getPaymentReturnUrl = exports.getFrontendOrigin = exports.getApiPublicOrigin = exports.isImageKitConfigured = exports.env = void 0;
 const dotenv_1 = __importDefault(require("dotenv"));
 const storeDomain_1 = require("../utils/storeDomain");
 dotenv_1.default.config();
@@ -72,12 +72,13 @@ exports.env = {
         password: process.env.SEED_ADMIN_PASSWORD ?? "Admin@123",
         name: process.env.SEED_ADMIN_NAME ?? "Casaq Admin",
     },
-    /**
-     * Email sender + admin notification inbox.
-     * Kept under `smtp` for backwards compatibility with existing templates/usages,
-     * but SMTP delivery is intentionally not supported anymore.
-     */
+    /** SMTP (Nodemailer) + sender / admin notification inbox. */
     smtp: {
+        host: (process.env.SMTP_HOST ?? "").trim(),
+        port: Number(process.env.SMTP_PORT) || 587,
+        secure: process.env.SMTP_SECURE === "true",
+        user: (process.env.SMTP_USER ?? "").trim(),
+        pass: (process.env.SMTP_PASS ?? "").trim(),
         from: process.env.EMAIL_FROM ??
             process.env.SMTP_FROM ??
             "Casaq <casaqte@gmail.com>",
@@ -88,7 +89,7 @@ exports.env = {
             "casaqte@gmail.com",
     },
     emailEnabled: process.env.EMAIL_ENABLED === "true",
-    /** Sendinblue/Brevo transactional email over HTTPS (port 443). */
+    /** Optional Brevo/Sendinblue fallback (HTTPS API). */
     brevo: {
         apiKey: (process.env.SENDINBLUE_API_KEY ??
             process.env.BREVO_API_KEY ??
@@ -413,9 +414,20 @@ const resolvePayuCredentialsByKey = (merchantKey) => {
 exports.resolvePayuCredentialsByKey = resolvePayuCredentialsByKey;
 const isPayuConfiguredForDomain = (storeDomain) => Boolean((0, exports.resolvePayuCredentials)(storeDomain));
 exports.isPayuConfiguredForDomain = isPayuConfiguredForDomain;
+const isSmtpConfigured = () => {
+    const { host, user, pass } = exports.env.smtp;
+    if (!host || !user || !pass)
+        return false;
+    if (isPlaceholder(host) || isPlaceholder(user) || isPlaceholder(pass)) {
+        return false;
+    }
+    return true;
+};
+exports.isSmtpConfigured = isSmtpConfigured;
 const isBrevoConfigured = () => Boolean(exports.env.brevo.apiKey);
 exports.isBrevoConfigured = isBrevoConfigured;
-const isEmailConfigured = () => (0, exports.isBrevoConfigured)();
+/** SMTP preferred; Brevo remains an optional fallback. */
+const isEmailConfigured = () => (0, exports.isSmtpConfigured)() || (0, exports.isBrevoConfigured)();
 exports.isEmailConfigured = isEmailConfigured;
 const getEmailFrom = () => {
     return exports.env.smtp.from;
@@ -572,21 +584,33 @@ const getOrderAdminNotificationRecipients = (domain) => {
     return [...recipients];
 };
 exports.getOrderAdminNotificationRecipients = getOrderAdminNotificationRecipients;
-/** Emails are off until EMAIL_ENABLED=true and Brevo is configured. */
+/** Emails are off until EMAIL_ENABLED=true and SMTP (or Brevo) is configured. */
 const isEmailEnabled = () => exports.env.emailEnabled && (0, exports.isEmailConfigured)();
 exports.isEmailEnabled = isEmailEnabled;
 /** Startup / forgot-password diagnostics — never logs SMTP_PASS. */
 const logEmailEnvDiagnostics = (context) => {
+    const prefer = process.env.EMAIL_TRANSPORT?.trim().toLowerCase();
+    const transport = prefer === "brevo" && (0, exports.isBrevoConfigured)()
+        ? "brevo"
+        : (0, exports.isSmtpConfigured)()
+            ? "smtp"
+            : (0, exports.isBrevoConfigured)()
+                ? "brevo"
+                : "none";
     console.log(`[email-env][${context}]`, {
         NODE_ENV: exports.env.nodeEnv,
         EMAIL_ENABLED_RAW: process.env.EMAIL_ENABLED ?? "(unset)",
         emailEnabledParsed: exports.env.emailEnabled,
-        isRenderHost: process.env.RENDER === "true",
-        emailTransport: (0, exports.isBrevoConfigured)() ? "brevo" : "none",
+        EMAIL_TRANSPORT: prefer ?? "(unset)",
+        emailTransport: transport,
         isEmailConfigured: (0, exports.isEmailConfigured)(),
         isEmailEnabled: (0, exports.isEmailEnabled)(),
+        isSmtpConfigured: (0, exports.isSmtpConfigured)(),
+        SMTP_HOST: exports.env.smtp.host || "(unset)",
+        SMTP_PORT: exports.env.smtp.port,
+        SMTP_USER_SET: Boolean(exports.env.smtp.user),
+        SMTP_PASS_SET: Boolean(exports.env.smtp.pass),
         BREVO_API_KEY_SET: Boolean(exports.env.brevo.apiKey),
-        SENDINBLUE_API_KEY_SET: Boolean(exports.env.brevo.apiKey),
         EMAIL_FROM: exports.env.smtp.from,
         EMAIL_FROM_CASAQ: exports.env.smtp.fromCasaq,
         EMAIL_FROM_ARGEN: exports.env.smtp.fromArgen,
