@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Backend Admin</title>
+  <base href="/env-panel/" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg0: #0f1419;
+      --bg1: #171d25;
+      --bg2: #1e2630;
+      --line: #2a3441;
+      --text: #e8eef5;
+      --muted: #8b9aab;
+      --accent: #3dd68c;
+      --accent-dim: #1f4d38;
+      --warn: #f0b429;
+      --danger: #f07178;
+      --focus: #5b9fd4;
+      --radius: 12px;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+      --sidebar: 220px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "DM Sans", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #1a3a2c 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #1a2a3d 0%, transparent 50%),
+        var(--bg0);
+      min-height: 100vh;
+    }
+    button, input, textarea { font: inherit; color: inherit; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.82rem; }
+
+    .login-wrap {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent), var(--bg1);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .login-card { width: min(420px, 100%); padding: 28px; }
+    .login-card h1 { margin: 0 0 8px; font-size: 1.6rem; letter-spacing: -0.03em; }
+    .login-card p { margin: 0 0 22px; color: var(--muted); }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; font-weight: 500; }
+    .field { margin-bottom: 16px; }
+    input[type="password"], input[type="text"], textarea {
+      width: 100%;
+      background: var(--bg0);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      outline: none;
+    }
+    input:focus, textarea:focus {
+      border-color: var(--focus);
+      box-shadow: 0 0 0 3px rgba(91,159,212,.2);
+    }
+    textarea {
+      min-height: 88px;
+      resize: vertical;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .btn {
+      appearance: none; border: 0; border-radius: 10px;
+      padding: 11px 16px; font-weight: 600; cursor: pointer;
+    }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #062216; }
+    .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+    .err { color: var(--danger); font-size: 0.88rem; margin-top: 10px; min-height: 1.2em; }
+    .hidden { display: none !important; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: var(--sidebar) 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      border-right: 1px solid var(--line);
+      background: rgba(10,14,18,.72);
+      backdrop-filter: blur(10px);
+      padding: 22px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .side-brand { padding: 4px 10px 18px; }
+    .side-brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: -0.03em;
+    }
+    .side-brand p { margin: 6px 0 0; color: var(--muted); font-size: 0.8rem; }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      padding: 11px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .nav-btn:hover { background: var(--bg2); color: var(--text); }
+    .nav-btn.active {
+      background: rgba(61,214,140,.12);
+      color: var(--accent);
+    }
+    .side-foot {
+      position: absolute;
+      left: 14px; right: 14px; bottom: 18px;
+    }
+    .main { padding: 22px 24px 56px; max-width: 1200px; }
+    .topbar {
+      display: flex; justify-content: space-between; gap: 12px;
+      align-items: flex-start; margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .topbar h2 { margin: 0; font-size: 1.35rem; letter-spacing: -0.03em; }
+    .topbar p { margin: 6px 0 0; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border-radius: 999px;
+      background: var(--bg2); border: 1px solid var(--line);
+      color: var(--muted); font-size: 0.85rem; text-decoration: none;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+    .dot.off { background: var(--danger); box-shadow: 0 0 0 3px rgba(240,113,120,.25); }
+
+    .grid-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: var(--bg1);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .stat .label { color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
+    .stat .value { font-weight: 700; font-size: 1.15rem; word-break: break-word; }
+    .stat .sub { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line);
+      background: rgba(0,0,0,0.15);
+    }
+    .card-head h3 { margin: 0; font-size: 0.98rem; }
+    .card-body { padding: 16px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .spacer { flex: 1; }
+    .check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; }
+    .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+    .hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
+
+    .kv {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg0);
+      padding: 12px;
+    }
+    .kv-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .key-name {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.85rem; font-weight: 500; color: #c9d6e5;
+    }
+    .badge {
+      font-size: 0.72rem; padding: 3px 8px; border-radius: 999px;
+      border: 1px solid var(--line); color: var(--muted);
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .badge.url { color: var(--accent); border-color: var(--accent-dim); background: rgba(61,214,140,.08); }
+    .fields { display: grid; gap: 12px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .bar-wrap { display: flex; align-items: center; gap: 8px; }
+    .bar {
+      height: 8px; border-radius: 99px; background: var(--bg2); flex: 1; overflow: hidden; min-width: 60px;
+    }
+    .bar > span { display: block; height: 100%; background: var(--accent); }
+    .toast {
+      position: fixed; left: 18px; bottom: 18px; max-width: min(420px, calc(100vw - 36px));
+      padding: 12px 14px; border-radius: 10px; background: #10261c;
+      border: 1px solid var(--accent-dim); color: var(--text);
+      box-shadow: var(--shadow); display: none; z-index: 50;
+    }
+    .toast.show { display: block; }
+    .toast.error { background: #2a1418; border-color: rgba(240,113,120,.35); }
+
+    .kv.dirty {
+      border-color: rgba(240,180,41,.55);
+      box-shadow: 0 0 0 1px rgba(240,180,41,.2);
+    }
+    .kv.dirty .key-name { color: var(--warn); }
+    .badge.edited {
+      color: var(--warn);
+      border-color: rgba(240,180,41,.4);
+      background: rgba(240,180,41,.1);
+      margin-left: 8px;
+    }
+    .dirty-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(240,180,41,.35);
+      background: rgba(240,180,41,.08);
+      color: var(--warn);
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .dirty-banner.show { display: flex; flex-wrap: wrap; }
+    .dirty-banner span { color: var(--muted); font-weight: 500; }
+
+    .fab-stack {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .fab-stack > * { pointer-events: auto; }
+    .fab {
+      appearance: none; border: 0; cursor: pointer;
+      border-radius: 999px;
+      box-shadow: var(--shadow);
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+    .fab.show { display: inline-flex; }
+    .fab-save {
+      padding: 14px 18px;
+      background: var(--accent);
+      color: #062216;
+      font-size: 0.95rem;
+    }
+    .fab-save .count {
+      background: #062216;
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.78rem;
+    }
+    .fab-top {
+      width: 46px; height: 46px;
+      justify-content: center;
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-size: 1.2rem;
+    }
+    .fab-top:hover { border-color: var(--focus); }
+    .stack { display: grid; gap: 16px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .user-detail {
+      margin-top: 8px; color: var(--muted); font-size: 0.8rem;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      white-space: pre-wrap;
+    }
+    .scroll-panel {
+      max-height: var(--scroll-h, 360px);
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg0);
+      scrollbar-width: thin;
+      scrollbar-color: #3a4656 transparent;
+    }
+    .scroll-panel::-webkit-scrollbar { width: 10px; height: 10px; }
+    .scroll-panel::-webkit-scrollbar-thumb {
+      background: #3a4656; border-radius: 99px; border: 2px solid var(--bg0);
+    }
+    .scroll-panel table { margin: 0; }
+    .scroll-panel thead th {
+      position: sticky; top: 0; z-index: 2;
+      background: #1a222c;
+      box-shadow: inset 0 -1px 0 var(--line);
+    }
+    .scroll-panel td, .scroll-panel th { padding-left: 12px; padding-right: 12px; }
+    .scroll-tall { --scroll-h: 480px; }
+    .scroll-mid { --scroll-h: 320px; }
+    .scroll-short { --scroll-h: 240px; }
+    .fail-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .fail-badge.server { background: rgba(240,113,120,.15); color: var(--danger); }
+    .fail-badge.client { background: rgba(240,180,41,.12); color: var(--warn); }
+    .fail-badge.ok { background: rgba(61,214,140,.12); color: var(--accent); }
+    .log-line {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.78rem; line-height: 1.45;
+      padding: 10px 12px; border-bottom: 1px solid var(--line);
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .log-line:last-child { border-bottom: 0; }
+    .log-meta { color: var(--muted); font-size: 0.72rem; margin-bottom: 4px; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: relative; height: auto;
+        display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      }
+      .side-brand { width: 100%; padding-bottom: 8px; }
+      .nav-btn { width: auto; }
+      .side-foot { position: static; width: 100%; margin-top: 8px; }
+      .two-col { grid-template-columns: 1fr; }
+      .main { padding: 16px 14px 48px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <div class="card login-card">
+      <h1>Backend Admin</h1>
+      <p>Dashboard, traffic analytics, and full <span class="mono">.env</span> editor.</p>
+      <form id="loginForm">
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="current-password" required />
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Open panel</button>
+        <div id="loginError" class="err"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="appView" class="layout hidden">
+    <aside class="sidebar">
+      <div class="side-brand">
+        <h1>Backend Admin</h1>
+        <p>Server · traffic · env</p>
+      </div>
+      <button class="nav-btn active" data-tab="dashboard" type="button">Dashboard</button>
+      <button class="nav-btn" data-tab="traffic" type="button">Users & APIs</button>
+      <button class="nav-btn" data-tab="ops" type="button">Ops & Health</button>
+      <button class="nav-btn" data-tab="env" type="button">Environment</button>
+      <div class="side-foot">
+        <button class="btn btn-ghost" id="logoutBtn" type="button" style="width:100%">Logout</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <h2 id="pageTitle">Dashboard</h2>
+          <p id="pageSub">Live server health and last-30-day traffic summary</p>
+        </div>
+        <a id="backendLink" class="pill" href="#" target="_blank" rel="noopener">
+          <span class="dot" id="statusDot"></span>
+          <span>API · <strong id="backendUrlLabel">…</strong></span>
+        </a>
+      </div>
+
+      <section id="tab-dashboard" class="stack">
+        <div class="grid-stats" id="dashStats"></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head"><h3>Processes (PM2)</h3></div>
+            <div class="card-body"><div id="procTable"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Top domains (30 days)</h3></div>
+            <div class="card-body"><div id="topDomains"></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Daily traffic (stored up to 30 days)</h3>
+            <button class="btn btn-ghost" id="refreshDashBtn" type="button">Refresh</button>
+          </div>
+          <div class="card-body"><div id="dailyTable" class="scroll-panel scroll-mid"></div></div>
+        </div>
+      </section>
+
+      <section id="tab-ops" class="stack hidden">
+        <div class="toolbar">
+          <button class="btn btn-ghost" id="refreshOpsBtn" type="button">Refresh health</button>
+          <span class="spacer"></span>
+          <span class="mono" id="opsNote" style="color:var(--muted)"></span>
+        </div>
+        <div class="grid-stats" id="opsStats"></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head"><h3>MongoDB health</h3></div>
+            <div class="card-body"><div id="mongoBox"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Backup status</h3></div>
+            <div class="card-body"><div id="backupBox"></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>PM2 restart / crash history</h3></div>
+          <div class="card-body"><div id="pm2History" class="scroll-panel scroll-tall"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Slow queries (if profiler on)</h3></div>
+          <div class="card-body"><div id="slowQueryBox" class="scroll-panel scroll-short"></div></div>
+        </div>
+      </section>
+
+      <section id="tab-traffic" class="stack hidden">
+        <div class="toolbar">
+          <button class="btn btn-ghost" id="refreshTrafficBtn" type="button">Rebuild from nginx logs</button>
+          <span class="spacer"></span>
+          <span class="mono" id="ingestLabel" style="color:var(--muted)"></span>
+        </div>
+        <div class="grid-stats" id="trafficStats"></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head"><h3>Domain-wise traffic</h3></div>
+            <div class="card-body"><div id="domainTable" class="scroll-panel scroll-mid"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Top API paths</h3></div>
+            <div class="card-body"><div id="pathTable" class="scroll-panel scroll-mid"></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Endpoint latency (avg / P95 / P99)</h3></div>
+          <div class="card-body">
+            <p class="hint" id="timingHint">Latency appears after nginx logs include request_time.</p>
+            <div id="timingTable" class="scroll-panel scroll-short"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Suspicious IPs</h3></div>
+          <div class="card-body"><div id="suspiciousTable" class="scroll-panel scroll-mid"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Users (by IP) — requests & APIs fetched</h3>
+            <span class="badge">scroll inside</span>
+          </div>
+          <div class="card-body"><div id="userTable" class="scroll-panel scroll-tall"></div></div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head"><h3>API failures (4xx / 5xx)</h3></div>
+            <div class="card-body">
+              <div class="grid-stats" id="failStats" style="margin-bottom:12px"></div>
+              <div id="failPathTable" class="scroll-panel scroll-mid" style="margin-bottom:12px"></div>
+              <div id="apiFailLog" class="scroll-panel scroll-mid"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Backend / nginx error history</h3></div>
+            <div class="card-body"><div id="backendFailLog" class="scroll-panel scroll-tall"></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Recent access log</h3></div>
+          <div class="card-body"><div id="recentLog" class="scroll-panel scroll-mid"></div></div>
+        </div>
+      </section>
+
+      <section id="tab-env" class="stack hidden">
+        <div class="toolbar">
+          <button class="btn btn-ghost" id="refreshEnvBtn" type="button">Reload .env</button>
+          <button class="btn btn-ghost" id="copyAllEnvBtn" type="button">Copy all env</button>
+          <span class="spacer"></span>
+          <label class="check"><input type="checkbox" id="restartOnSave" checked /> Restart backend after save</label>
+          <button class="btn btn-primary" id="saveBtn" type="button">Save .env</button>
+        </div>
+        <div id="dirtyBanner" class="dirty-banner" role="status">
+          Unsaved changes
+          <span id="dirtyBannerDetail"></span>
+        </div>
+        <div class="grid-stats" id="envMeta"></div>
+        <div class="card">
+          <div class="card-head"><h3>URL settings</h3><span class="badge url">urls</span></div>
+          <div class="card-body">
+            <p class="hint">Full values are shown — nothing is masked.</p>
+            <div class="fields" id="urlFields"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>All other environment variables</h3>
+            <button class="btn btn-ghost" id="addKeyBtn" type="button">Add key</button>
+          </div>
+          <div class="card-body"><div class="fields" id="otherFields"></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div class="fab-stack" aria-live="polite">
+    <button type="button" class="fab fab-top" id="scrollTopBtn" title="Back to top" aria-label="Back to top">↑</button>
+    <button type="button" class="fab fab-save" id="fabSaveBtn" title="Save environment changes">
+      Save changes
+      <span class="count" id="fabSaveCount">0</span>
+    </button>
+  </div>
+
+  <script>
+    const state = {
+      token: sessionStorage.getItem('envAdminToken') || '',
+      original: {},
+      dirty: {},
+      additions: [],
+      tab: 'dashboard',
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg, isError) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.toggle('error', !!isError);
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 4200);
+    }
+
+    async function api(path, options = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+      if (state.token) headers.Authorization = 'Bearer ' + state.token;
+      const res = await fetch(path.replace(/^\//, ''), Object.assign({}, options, { headers }));
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        state.token = '';
+        sessionStorage.removeItem('envAdminToken');
+        showLogin();
+        throw new Error(data.error || 'Unauthorized');
+      }
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || data.message || ('Request failed (' + res.status + ')'));
+      }
+      return data;
+    }
+
+    function showLogin() {
+      $('loginView').classList.remove('hidden');
+      $('appView').classList.add('hidden');
+    }
+    function showApp() {
+      $('loginView').classList.add('hidden');
+      $('appView').classList.remove('hidden');
+    }
+
+    function setTab(tab) {
+      if (state.tab === 'env' && tab !== 'env') {
+        const { updates, additions } = getPendingChanges();
+        if (Object.keys(updates).length || additions.length) {
+          if (!confirm('You have unsaved env changes. Leave without saving?')) return;
+        }
+      }
+      state.tab = tab;
+      document.querySelectorAll('.nav-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
+      ['dashboard', 'traffic', 'ops', 'env'].forEach((t) => {
+        $('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      const titles = {
+        dashboard: ['Dashboard', 'Live server health and last-30-day traffic summary'],
+        traffic: ['Users & APIs', 'Domains, bots, latency, suspicious IPs, and per-user APIs'],
+        ops: ['Ops & Health', 'MongoDB, backups, PM2 crash history, CPU/RAM/disk'],
+        env: ['Environment', 'Full unmasked apps/backend/.env editor'],
+      };
+      $('pageTitle').textContent = titles[tab][0];
+      $('pageSub').textContent = titles[tab][1];
+      if (tab === 'dashboard') loadDashboard().catch((e) => toast(e.message, true));
+      if (tab === 'traffic') loadTraffic().catch((e) => toast(e.message, true));
+      if (tab === 'ops') loadOps().catch((e) => toast(e.message, true));
+      if (tab === 'env') loadEnv().catch((e) => toast(e.message, true));
+    }
+
+    function statCard(label, value, sub) {
+      return `<div class="stat"><div class="label">${label}</div><div class="value">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+    }
+
+    function barRow(label, value, max) {
+      const pct = max ? Math.max(4, Math.round((value / max) * 100)) : 0;
+      return `<tr><td class="mono">${escapeHtml(label)}</td><td>${value}</td><td><div class="bar-wrap"><div class="bar"><span style="width:${pct}%"></span></div></div></td></tr>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function table(headers, rowsHtml) {
+      return `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rowsHtml || `<tr><td colspan="${headers.length}" style="color:var(--muted)">No data yet</td></tr>`}</tbody></table>`;
+    }
+
+    async function loadDashboard() {
+      const d = await api('/api/dashboard');
+      const url = d.backendPublicUrl;
+      $('backendUrlLabel').textContent = url.replace(/^https?:\/\//, '');
+      $('backendLink').href = url;
+
+      const backend = (d.processes || []).find((p) => p.name === 'ecommerce-backend');
+      $('statusDot').classList.toggle('off', !(backend && backend.status === 'online'));
+
+      const mem = d.memory || {};
+      const disk = d.disk || {};
+      const t = d.traffic || {};
+      const cls = t.classes || {};
+      const mongo = d.mongo || {};
+      const bak = d.backups || {};
+      $('dashStats').innerHTML = [
+        statCard('Server uptime', d.uptimeLabel || '—', d.hostname || ''),
+        statCard('CPU', d.cpu ? `${d.cpu.percent}%` : '—', d.cpu ? `${d.cpu.cores} cores · load ${d.cpu.load && d.cpu.load['1m']}` : ''),
+        statCard('RAM free', mem.freeLabel || '—', `${mem.usedLabel || ''} used / ${mem.totalLabel || ''} · ${mem.usedPercent || 0}%`),
+        statCard('Storage free', disk.freeLabel || '—', `${disk.usedLabel || ''} used / ${disk.totalLabel || ''} · ${disk.usedPercent || 0}%`),
+        statCard('API requests today', (t.today && t.today.apiRequests) ?? 0, `${(t.today && t.today.requests) || 0} total hits`),
+        statCard('Users today', (t.today && t.today.uniqueIps) ?? 0, 'unique IPs'),
+        statCard('4xx / 5xx (30d)', `${cls.status4xx || 0} / ${cls.status5xx || 0}`, `bots ${cls.verifiedBots || 0} · suspected ${cls.suspectedBots || 0}`),
+        statCard('Mongo / Backup', mongo.ok ? `ping ${mongo.pingMs}ms` : 'mongo issue', bak.lastSuccessAt ? `backup signal ${new Date(bak.lastSuccessAt).toLocaleString()}` : 'no DB backup job'),
+        statCard('Last 30 days APIs', (t.last30Days && t.last30Days.apiRequests) ?? 0, `${(t.last30Days && t.last30Days.requests) || 0} total · ${(t.last30Days && t.last30Days.uniqueIps) || 0} users`),
+        statCard('30-day record day', t.peakDay ? t.peakDay.requests : '—', t.peakDay ? `${t.peakDay.date} · ${t.peakDay.apiRequests} APIs` : 'Collecting…'),
+      ].join('');
+
+      const procs = d.processes || [];
+      $('procTable').innerHTML = table(
+        ['Name', 'Status', 'CPU', 'Memory', 'Restarts'],
+        procs.map((p) => `<tr><td class="mono">${escapeHtml(p.name)}</td><td>${escapeHtml(p.status || '')}</td><td>${p.cpu ?? 0}%</td><td>${escapeHtml(p.memoryLabel || '')}</td><td>${p.restarts ?? 0}</td></tr>`).join('')
+      );
+
+      const domains = t.topDomains || [];
+      const maxD = domains[0] ? domains[0].requests : 0;
+      $('topDomains').innerHTML = table(
+        ['Domain', 'Requests', ''],
+        domains.map((x) => barRow(x.domain, x.requests, maxD)).join('')
+      );
+
+      const analytics = await api('/api/analytics');
+      const daily = (analytics.daily || []).slice().reverse();
+      $('dailyTable').innerHTML = table(
+        ['Date', 'Requests', 'API requests', 'Users'],
+        daily.map((x) => `<tr><td class="mono">${x.date}</td><td>${x.requests}</td><td>${x.apiRequests}</td><td>${x.uniqueIps}</td></tr>`).join('')
+      );
+    }
+
+    async function loadTraffic(rebuild) {
+      const [data, fails] = await Promise.all([
+        rebuild
+          ? api('/api/analytics/refresh', { method: 'POST', body: '{}' })
+          : api('/api/analytics'),
+        api('/api/failures'),
+      ]);
+
+      $('ingestLabel').textContent = data.lastIngest
+        ? 'Last ingest: ' + new Date(data.lastIngest).toLocaleString()
+        : 'Not ingested yet';
+
+      const totals = data.totals || {};
+      $('trafficStats').innerHTML = [
+        statCard('Overall requests (30d)', totals.requests ?? 0, `${data.daysAvailable || 0} days stored`),
+        statCard('API requests (30d)', totals.apiRequests ?? 0, data.range ? `${data.range.from || '—'} → ${data.range.to || '—'}` : ''),
+        statCard('Normal / OPTIONS', `${totals.normalRequests ?? 0} / ${totals.optionsRequests ?? 0}`, `verified bots ${totals.verifiedBotRequests ?? 0}`),
+        statCard('Suspected bots', totals.suspectedBotRequests ?? 0, 'UA heuristics'),
+        statCard('4xx errors', totals.status4xx ?? 0, 'client / not found / auth'),
+        statCard('5xx errors', totals.status5xx ?? 0, 'server failures'),
+        statCard('Unique users (30d)', totals.uniqueIps ?? 0, 'by IP address'),
+        statCard('Peak day', data.peakDay ? data.peakDay.requests : '—', data.peakDay ? `${data.peakDay.date} · ${data.peakDay.uniqueIps} users` : ''),
+      ].join('');
+
+      const domainStats = data.domainStats || [];
+      const maxD = domainStats[0] ? domainStats[0].requests : 0;
+      $('domainTable').innerHTML = table(
+        ['Domain', 'Reqs', 'APIs', '4xx', '5xx', 'Normal', 'Bots', ''],
+        domainStats.map((d) => {
+          const pct = maxD ? Math.max(4, Math.round((d.requests / maxD) * 100)) : 0;
+          return `<tr>
+            <td class="mono">${escapeHtml(d.domain)}</td>
+            <td>${d.requests}</td><td>${d.apiRequests}</td><td>${d.status4xx}</td><td>${d.status5xx}</td>
+            <td>${d.normalRequests}</td>
+            <td>${(d.verifiedBotRequests || 0) + (d.suspectedBotRequests || 0)}</td>
+            <td><div class="bar-wrap"><div class="bar"><span style="width:${pct}%"></span></div></div></td>
+          </tr>`;
+        }).join('')
+      );
+
+      const paths = Object.entries(data.paths || {});
+      const maxP = paths[0] ? paths[0][1] : 0;
+      $('pathTable').innerHTML = table(
+        ['Path', 'Hits', ''],
+        paths.map(([p, count]) => barRow(p, count, maxP)).join('')
+      );
+
+      const timingRows = data.endpointTiming || [];
+      const timingReady = timingRows.some((r) => r.avg != null);
+      $('timingHint').textContent = timingReady
+        ? 'Per-endpoint latency from nginx request_time (seconds).'
+        : 'No request_time in current nginx logs yet — enable timing log format to populate avg/P95/P99.';
+      $('timingTable').innerHTML = table(
+        ['Endpoint', 'Count', 'Avg', 'P95', 'P99', 'Max'],
+        timingRows.map((r) => `<tr>
+          <td class="mono">${escapeHtml(r.endpoint)}</td>
+          <td>${r.count}</td>
+          <td>${r.avg ?? '—'}</td>
+          <td>${r.p95 ?? '—'}</td>
+          <td>${r.p99 ?? '—'}</td>
+          <td>${r.max ?? '—'}</td>
+        </tr>`).join('')
+      );
+
+      const suspicious = data.suspiciousIps || [];
+      $('suspiciousTable').innerHTML = table(
+        ['Score', 'IP', 'Reqs', 'Fails', 'Class signals', 'Reasons'],
+        suspicious.map((u) => `<tr>
+          <td><span class="fail-badge ${u.suspicion.level === 'high' ? 'server' : 'client'}">${u.suspicion.score}</span></td>
+          <td class="mono">${escapeHtml(u.ip)}</td>
+          <td>${u.requests}</td>
+          <td>${u.failedRequests} <span style="color:var(--muted)">(4xx ${u.status4xx || 0} / 5xx ${u.status5xx || 0})</span></td>
+          <td class="mono" style="font-size:.75rem">normal ${u.normalRequests || 0} · opt ${u.optionsRequests || 0} · bot ${u.verifiedBotRequests || 0} · sus ${u.suspectedBotRequests || 0}</td>
+          <td>${escapeHtml((u.suspicion.reasons || []).join(', ') || '—')}</td>
+        </tr>`).join('')
+      );
+
+      const users = data.users || [];
+      $('userTable').innerHTML = table(
+        ['IP / user', 'Requests', 'APIs', 'Fails', 'Traffic', 'Top domains', 'Details'],
+        users.map((u) => {
+          const topDom = Object.entries(u.domains || {}).slice(0, 3).map(([d, c]) => `${d} (${c})`).join(', ') || '—';
+          const topPaths = Object.entries(u.paths || {}).slice(0, 10).map(([p, c]) => `${c}× ${p}`).join('\n');
+          const statuses = Object.entries(u.statuses || {}).map(([s, c]) => `${s}:${c}`).join(' · ') || '—';
+          const failLabel = (u.failedRequests || 0) > 0
+            ? `<span class="fail-badge ${ (u.status5xx || 0) > 0 ? 'server' : 'client'}">${u.failedRequests} (${u.failRate || 0}%)</span>`
+            : `<span class="fail-badge ok">0</span>`;
+          const traffic = `N ${u.normalRequests || 0} · O ${u.optionsRequests || 0} · B ${u.verifiedBotRequests || 0} · S ${u.suspectedBotRequests || 0}`;
+          return `<tr>
+            <td>
+              <div class="mono">${escapeHtml(u.ip)}</div>
+              <div style="color:var(--muted);font-size:.75rem;margin-top:4px">${escapeHtml(u.userAgent || '')}</div>
+              <div style="color:var(--muted);font-size:.72rem;margin-top:4px">last: ${escapeHtml(u.lastSeen ? new Date(u.lastSeen).toLocaleString() : '—')}</div>
+            </td>
+            <td>${u.requests}</td>
+            <td>${u.apiRequests}</td>
+            <td>${failLabel}<div style="color:var(--muted);font-size:.72rem;margin-top:4px">4xx ${u.status4xx || 0} · 5xx ${u.status5xx || 0}</div></td>
+            <td class="mono" style="font-size:.75rem">${traffic}</td>
+            <td>${escapeHtml(topDom)}</td>
+            <td>
+              <details>
+                <summary>APIs + status</summary>
+                <div class="user-detail">${escapeHtml(topPaths || '—')}\n\nstatus: ${escapeHtml(statuses)}\nlast path: ${escapeHtml(u.lastPath || '—')}${u.suspicion && u.suspicion.score >= 30 ? `\nsuspicion: ${u.suspicion.score} (${(u.suspicion.reasons || []).join(', ')})` : ''}</div>
+              </details>
+            </td>
+          </tr>`;
+        }).join('')
+      );
+
+      const apiFails = fails.apiFails || {};
+      $('failStats').innerHTML = [
+        statCard('HTTP fails', apiFails.total ?? 0, '4xx + 5xx (30d)'),
+        statCard('4xx', apiFails.status4xx ?? 0, 'client errors'),
+        statCard('5xx', apiFails.status5xx ?? 0, 'server errors'),
+        statCard('Failed APIs', apiFails.api ?? 0, 'status ≥ 400 on /api'),
+      ].join('');
+
+      const failPaths = Object.entries(apiFails.topPaths || {});
+      const maxF = failPaths[0] ? failPaths[0][1] : 0;
+      $('failPathTable').innerHTML = table(
+        ['Failed path', 'Count', ''],
+        failPaths.map(([p, count]) => barRow(p, count, maxF)).join('')
+      );
+
+      const apiFailRows = apiFails.recent || [];
+      $('apiFailLog').innerHTML = table(
+        ['Time', 'Status', 'IP', 'Request', 'Domain'],
+        apiFailRows.map((r) => `<tr>
+          <td class="mono">${escapeHtml(new Date(r.t).toLocaleString())}</td>
+          <td><span class="fail-badge ${r.status >= 500 ? 'server' : 'client'}">${r.status}</span></td>
+          <td class="mono">${escapeHtml(r.ip)}</td>
+          <td class="mono">${escapeHtml(r.method + ' ' + r.path)}</td>
+          <td>${escapeHtml(r.domain || '')}</td>
+        </tr>`).join('')
+      );
+
+      const backendFails = fails.backendFails || [];
+      $('backendFailLog').innerHTML = backendFails.length
+        ? backendFails.map((e) => `<div class="log-line">
+            <div class="log-meta"><span class="fail-badge ${e.level === 'error' ? 'server' : 'client'}">${escapeHtml(e.source)} · ${escapeHtml(e.level || 'info')}</span> · ${escapeHtml(e.t ? new Date(e.t).toLocaleString() : '')}</div>
+            ${escapeHtml(e.message || '')}
+          </div>`).join('')
+        : '<div class="log-line" style="color:var(--muted)">No backend/nginx error history yet.</div>';
+
+      const recent = data.recent || [];
+      $('recentLog').innerHTML = table(
+        ['Time', 'IP', 'Status', 'Request', 'Domain'],
+        recent.map((r) => `<tr>
+          <td class="mono">${escapeHtml(new Date(r.t).toLocaleString())}</td>
+          <td class="mono">${escapeHtml(r.ip)}</td>
+          <td>${r.status >= 400 ? `<span class="fail-badge ${r.status >= 500 ? 'server' : 'client'}">${r.status}</span>` : r.status}</td>
+          <td class="mono">${escapeHtml(r.method + ' ' + r.path)}</td>
+          <td>${escapeHtml(r.domain || '')}</td>
+        </tr>`).join('')
+      );
+    }
+
+    function collectEnvEntries() {
+      const entries = [];
+      document.querySelectorAll('#urlFields [data-key], #otherFields [data-key]').forEach((el) => {
+        if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
+        entries.push({ key: el.dataset.key, value: el.value });
+      });
+      return entries;
+    }
+
+    function getPendingChanges() {
+      const updates = {};
+      collectEnvEntries().forEach(({ key, value }) => {
+        if (value !== (state.original[key] ?? '')) updates[key] = value;
+      });
+      const additions = state.additions.filter((a) => a.key);
+      return { updates, additions };
+    }
+
+    function updateDirtyUi() {
+      const { updates, additions } = getPendingChanges();
+      const changedKeys = Object.keys(updates);
+      const dirtyCount = changedKeys.length + additions.length;
+
+      document.querySelectorAll('#urlFields .kv, #otherFields .kv').forEach((wrap) => {
+        const input = wrap.querySelector('[data-key]');
+        if (!input) return;
+        const key = input.dataset.key;
+        const isDirty = Object.prototype.hasOwnProperty.call(updates, key);
+        wrap.classList.toggle('dirty', isDirty);
+        let badge = wrap.querySelector('.badge.edited');
+        if (isDirty && !badge) {
+          badge = document.createElement('span');
+          badge.className = 'badge edited';
+          badge.textContent = 'edited';
+          wrap.querySelector('.kv-top')?.appendChild(badge);
+        } else if (!isDirty && badge) {
+          badge.remove();
+        }
+      });
+
+      const banner = $('dirtyBanner');
+      const detail = $('dirtyBannerDetail');
+      if (dirtyCount > 0) {
+        banner.classList.add('show');
+        const parts = [];
+        if (changedKeys.length) parts.push(changedKeys.length + ' edited');
+        if (additions.length) parts.push(additions.length + ' new');
+        detail.textContent = '· ' + parts.join(', ') + ' — save before leaving';
+        $('fabSaveBtn').classList.add('show');
+        $('fabSaveCount').textContent = String(dirtyCount);
+        $('saveBtn').textContent = 'Save .env (' + dirtyCount + ')';
+      } else {
+        banner.classList.remove('show');
+        detail.textContent = '';
+        $('fabSaveBtn').classList.remove('show');
+        $('fabSaveCount').textContent = '0';
+        $('saveBtn').textContent = 'Save .env';
+      }
+    }
+
+    function fieldCard(item) {
+      const wrap = document.createElement('div');
+      wrap.className = 'kv';
+      const top = document.createElement('div');
+      top.className = 'kv-top';
+      const name = document.createElement('div');
+      name.className = 'key-name';
+      name.textContent = item.key;
+      const badges = document.createElement('div');
+      if (item.isUrl) {
+        const b = document.createElement('span');
+        b.className = 'badge url';
+        b.textContent = 'url';
+        badges.appendChild(b);
+      }
+      top.appendChild(name);
+      top.appendChild(badges);
+
+      const isLong = String(item.value || '').length > 90 || String(item.value || '').includes(',');
+      const input = document.createElement(isLong ? 'textarea' : 'input');
+      if (!isLong) {
+        input.type = 'text';
+        input.className = 'mono';
+      }
+      input.value = item.value || '';
+      input.spellcheck = false;
+      input.dataset.key = item.key;
+      input.addEventListener('input', () => {
+        state.dirty[item.key] = input.value;
+        const add = state.additions.find((a) => a.key === item.key);
+        if (add) add.value = input.value;
+        updateDirtyUi();
+      });
+      wrap.appendChild(top);
+      wrap.appendChild(input);
+      return wrap;
+    }
+
+    async function copyAllEnv() {
+      const text = collectEnvEntries()
+        .map(({ key, value }) => key + '=' + value)
+        .join('\n');
+      if (!text) {
+        toast('Nothing to copy', true);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Copied ' + collectEnvEntries().length + ' env keys');
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) toast('Copied ' + collectEnvEntries().length + ' env keys');
+        else toast('Copy failed — select text manually', true);
+      }
+    }
+
+    async function loadEnv() {
+      const env = await api('/api/env');
+      state.original = {};
+      [...env.urlVars, ...env.otherVars].forEach((v) => { state.original[v.key] = v.value; });
+      state.dirty = {};
+      state.additions = [];
+      $('urlFields').innerHTML = '';
+      $('otherFields').innerHTML = '';
+      env.urlVars.forEach((v) => $('urlFields').appendChild(fieldCard(v)));
+      env.otherVars.forEach((v) => $('otherFields').appendChild(fieldCard(v)));
+      $('envMeta').innerHTML = [
+        statCard('Env path', `<span class="mono" style="font-size:.85rem">${escapeHtml(env.envPath)}</span>`),
+        statCard('Last modified', new Date(env.updatedAt).toLocaleString()),
+        statCard('Keys', (env.urlVars.length + env.otherVars.length)),
+        statCard('Public API', `<span class="mono" style="font-size:.85rem">${escapeHtml(env.backendPublicUrl)}</span>`),
+      ].join('');
+      updateDirtyUi();
+    }
+
+    async function saveEnv() {
+      const { updates, additions } = getPendingChanges();
+      if (!Object.keys(updates).length && !additions.length) {
+        toast('No changes to save');
+        return;
+      }
+      $('saveBtn').disabled = true;
+      $('fabSaveBtn').disabled = true;
+      try {
+        const result = await api('/api/env', {
+          method: 'PUT',
+          body: JSON.stringify({ updates, additions, restart: $('restartOnSave').checked }),
+        });
+        toast(result.message || 'Saved');
+        await loadEnv();
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        $('saveBtn').disabled = false;
+        $('fabSaveBtn').disabled = false;
+      }
+    }
+
+    function addKey() {
+      const key = prompt('New env key (e.g. MY_URL)');
+      if (!key) return;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return toast('Invalid key name', true);
+      if (state.original[key] != null || state.additions.some((a) => a.key === key)) {
+        return toast('Key already exists', true);
+      }
+      const value = prompt('Value for ' + key, '') ?? '';
+      state.additions.push({ key, value });
+      $('otherFields').prepend(fieldCard({
+        key, value,
+        isUrl: /URL|ORIGIN|HOST|ENDPOINT/i.test(key),
+      }));
+      updateDirtyUi();
+    }
+
+    function updateScrollTopBtn() {
+      $('scrollTopBtn').classList.toggle('show', window.scrollY > 360);
+    }
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('loginError').textContent = '';
+      try {
+        const data = await api('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({ password: $('password').value }),
+        });
+        state.token = data.token;
+        sessionStorage.setItem('envAdminToken', data.token);
+        showApp();
+        setTab('dashboard');
+      } catch (err) {
+        $('loginError').textContent = err.message || 'Login failed';
+      }
+    });
+
+    $('logoutBtn').addEventListener('click', async () => {
+      try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch (_) {}
+      state.token = '';
+      sessionStorage.removeItem('envAdminToken');
+      showLogin();
+    });
+
+    async function loadOps() {
+      const d = await api('/api/monitoring');
+      $('opsNote').textContent = d.pm2History && d.pm2History.summary
+        ? d.pm2History.summary.note
+        : '';
+      $('opsStats').innerHTML = [
+        statCard('CPU', d.cpu ? `${d.cpu.percent}%` : '—', d.cpu ? `load ${d.cpu.load && d.cpu.load['1m']} · ${d.cpu.cores} cores` : ''),
+        statCard('RAM free', d.memory ? d.memory.freeLabel : '—', d.memory ? `${d.memory.usedPercent}% used` : ''),
+        statCard('Disk free', d.disk ? d.disk.freeLabel : '—', d.disk ? `${d.disk.usedPercent}% used` : ''),
+        statCard('Uptime', Math.floor((d.uptimeSec || 0) / 3600) + 'h', d.hostname || ''),
+        statCard('Mongo', d.mongo && d.mongo.ok ? `OK · ${d.mongo.pingMs}ms` : 'DOWN', d.mongo && d.mongo.error ? d.mongo.error : (d.mongo && d.mongo.version) || ''),
+        statCard('Backups', d.backups && d.backups.ok ? 'signal found' : 'not configured', d.backups && d.backups.lastSuccessAt ? new Date(d.backups.lastSuccessAt).toLocaleString() : 'see details'),
+      ].join('');
+
+      const mongo = d.mongo || {};
+      $('mongoBox').innerHTML = mongo.ok
+        ? `<div class="grid-stats">
+            ${statCard('Ping', mongo.pingMs + ' ms')}
+            ${statCard('DB', escapeHtml(mongo.dbName || '—'))}
+            ${statCard('Profiler', mongo.profiling ? String(mongo.profiling.level) : '—', mongo.profiling && mongo.profiling.slowms != null ? `slowms ${mongo.profiling.slowms}` : '')}
+            ${statCard('Connections', mongo.connections ? `${mongo.connections.current} / ${mongo.connections.available}` : 'n/a')}
+          </div>
+          <p class="hint">${escapeHtml(mongo.note || mongo.hostHint || '')}</p>`
+        : `<p class="hint" style="color:var(--danger)">${escapeHtml(mongo.error || 'MongoDB unreachable')}</p>`;
+
+      const bak = d.backups || {};
+      $('backupBox').innerHTML = `
+        <p class="hint">${escapeHtml(bak.message || '')}</p>
+        ${table(['Type', 'Last success', 'Detail'], (bak.findings || []).map((f) =>
+          `<tr><td>${escapeHtml(f.type)}</td><td>${escapeHtml(f.lastSuccessAt ? new Date(f.lastSuccessAt).toLocaleString() : '—')}</td><td>${escapeHtml(f.detail || '')}</td></tr>`
+        ).join(''))}
+        <p class="hint">Cron DB backup: ${bak.hasDbBackupCron ? 'yes' : 'no'}</p>`;
+
+      const hist = (d.pm2History && d.pm2History.entries) || [];
+      $('pm2History').innerHTML = hist.length
+        ? hist.map((e) => `<div class="log-line">
+            <div class="log-meta"><span class="fail-badge ${e.kind === 'crash' ? 'server' : e.kind === 'graceful-stop' ? 'client' : 'ok'}">${escapeHtml(e.kind)}</span> · ${escapeHtml(e.t)} · ${escapeHtml(e.app || '')}</div>
+            ${escapeHtml(e.message)}
+          </div>`).join('')
+        : '<div class="log-line" style="color:var(--muted)">No PM2 history lines parsed.</div>';
+
+      const slow = (mongo.slowQueries || []);
+      $('slowQueryBox').innerHTML = slow.length
+        ? table(['When', 'Op', 'NS', 'ms', 'Command'], slow.map((q) =>
+          `<tr><td class="mono">${escapeHtml(q.ts ? new Date(q.ts).toLocaleString() : '—')}</td><td>${escapeHtml(q.op || '')}</td><td class="mono">${escapeHtml(q.ns || '')}</td><td>${q.millis ?? '—'}</td><td>${escapeHtml(q.command || '')}</td></tr>`
+        ).join(''))
+        : `<p class="hint">${escapeHtml((mongo.note) || 'No slow queries available (profiler off or empty).')}</p>`;
+    }
+
+    $('refreshDashBtn').addEventListener('click', () => loadDashboard().catch((e) => toast(e.message, true)));
+    $('refreshTrafficBtn').addEventListener('click', () => loadTraffic(true).catch((e) => toast(e.message, true)));
+    $('refreshOpsBtn').addEventListener('click', () => loadOps().catch((e) => toast(e.message, true)));
+    $('refreshEnvBtn').addEventListener('click', () => {
+      if (Object.keys(getPendingChanges().updates).length || getPendingChanges().additions.length) {
+        if (!confirm('You have unsaved env changes. Reload and discard them?')) return;
+      }
+      loadEnv().catch((e) => toast(e.message, true));
+    });
+    $('copyAllEnvBtn').addEventListener('click', () => copyAllEnv().catch((e) => toast(e.message, true)));
+    $('saveBtn').addEventListener('click', saveEnv);
+    $('fabSaveBtn').addEventListener('click', saveEnv);
+    $('addKeyBtn').addEventListener('click', addKey);
+    $('scrollTopBtn').addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    window.addEventListener('scroll', updateScrollTopBtn, { passive: true });
+    updateScrollTopBtn();
+
+    window.addEventListener('beforeunload', (e) => {
+      const { updates, additions } = getPendingChanges();
+      if (Object.keys(updates).length || additions.length) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    (async function boot() {
+      if (!state.token) return showLogin();
+      try {
+        showApp();
+        setTab('dashboard');
+      } catch (_) {
+        showLogin();
+      }
+    })();
+  </script>
+</body>
+</html>
