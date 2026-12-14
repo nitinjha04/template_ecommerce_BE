@@ -2,7 +2,11 @@ import { FilterQuery, Types } from 'mongoose';
 import { Order, Payment, Product, User } from '../models';
 import { IOrder, IOrderItem, IShippingAddress } from '../models/Order.model';
 import { ApiError } from '../utils/ApiError';
-import { getLineSaleTotal } from '../utils/displayPricing';
+import {
+  applyDomainUnitPriceMarkup,
+  getLineSaleTotal,
+} from '../utils/displayPricing';
+import { getStoreContext } from '../context/store.context';
 import {
   buildPaginationMeta,
   PaginatedResult,
@@ -193,7 +197,10 @@ export class OrderService {
         throw new ApiError(400, `${product.name} is out of stock`);
       }
 
-      const catalogPrice = product.price;
+      const catalogPrice = applyDomainUnitPriceMarkup(
+        product.price,
+        getStoreContext()?.storeDomain
+      );
       const { unitSalePrice, lineTotal } = getLineSaleTotal(catalogPrice, item.quantity);
       total += lineTotal;
       itemCount += item.quantity;
