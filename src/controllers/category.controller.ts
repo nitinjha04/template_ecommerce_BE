@@ -5,9 +5,22 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { getParamId } from '../utils/params';
 import { ApiResponse } from '../views/ApiResponse';
 
+const parseDepartment = (raw: unknown): 'men' | 'women' | undefined => {
+  const value = String(raw ?? '')
+    .trim()
+    .toLowerCase();
+  if (value === 'men' || value === 'mens' || value === 'menswear') return 'men';
+  if (value === 'women' || value === 'womens' || value === 'womenswear') {
+    return 'women';
+  }
+  return undefined;
+};
+
 export class CategoryController {
-  static list = asyncHandler(async (_req: Request, res: Response) => {
-    const categories = await CategoryService.listActive();
+  static list = asyncHandler(async (req: Request, res: Response) => {
+    const department =
+      parseDepartment(req.query.department) ?? parseDepartment(req.query.dept);
+    const categories = await CategoryService.listActive(department);
     res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     ApiResponse.success(res, categories, 'Categories fetched');
   });

@@ -1,4 +1,5 @@
-import { Category, ICategory, Product } from '../models';
+import { FilterQuery } from 'mongoose';
+import { Category, ICategory, IProduct, Product } from '../models';
 import { ApiError } from '../utils/ApiError';
 import { shortenCategoryLabel } from '../utils/category-label';
 import { slugify } from '../utils/slug';
@@ -37,30 +38,78 @@ const withShortNames = (rows: ICategory[]): ICategory[] => {
 /** Categories with fewer published products than this stay out of the storefront. */
 export const MIN_LISTED_PRODUCTS = 20;
 
+const MEN_CATEGORY_RX = "^men(['’]s)?(\\s|$)";
+
+const categoryCountKey = (value?: string | null): string =>
+  shortenCategoryLabel(value).toLowerCase();
+
+/** Same gender rules as product listing, so Men never sees empty women's chips. */
+const departmentProductFilter = (
+  department?: 'men' | 'women'
+): FilterQuery<IProduct> | null => {
+  const menClauses: FilterQuery<IProduct>[] = [
+    { tags: { $in: ['men', 'mens', 'menswear'] } },
+    { category: { $regex: MEN_CATEGORY_RX, $options: 'i' } },
+    { breadcrumbCategory: { $regex: MEN_CATEGORY_RX, $options: 'i' } },
+  ];
+  if (department === 'men') return { $or: menClauses };
+  if (department === 'women') return { $nor: menClauses };
+  return null;
+};
+
+const countProductsByCategory = async (
+  department?: 'men' | 'women'
+): Promise<Map<string, number>> => {
+  const gender = departmentProductFilter(department);
+  const match: FilterQuery<IProduct> = mergeStoreFilter({
+    isPublished: { $ne: false },
+  });
+  if (gender) {
+    const existingAnd = Array.isArray(match.$and) ? match.$and : [];
+    match.$and = [...existingAnd, gender];
+  }
+
+  const counts = await Product.aggregate<{ _id: string; count: number }>([
+    { $match: match },
+    {
+      $group: {
+        _id: { $ifNull: ['$category', ''] },
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const byName = new Map<string, number>();
+  for (const row of counts) {
+    const key = categoryCountKey(String(row._id ?? ''));
+    if (!key) continue;
+    byName.set(key, (byName.get(key) ?? 0) + Number(row.count ?? 0));
+  }
+  return byName;
+};
+
 export class CategoryService {
-  static async listActive(): Promise<ICategory[]> {
+  static async listActive(
+    department?: 'men' | 'women'
+  ): Promise<ICategory[]> {
     const rows = await Category.find(mergeStoreFilter({ isActive: { $ne: false } }))
       .select('name slug sortOrder isActive')
       .sort({ sortOrder: 1, name: 1 })
       .lean<ICategory[]>();
 
-    const counts = await Product.aggregate<{ _id: string; count: number }>([
-      { $match: mergeStoreFilter({ isPublished: { $ne: false } }) },
-      {
-        $group: {
-          _id: { $toLower: { $ifNull: ['$category', ''] } },
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-    const byName = new Map(
-      counts.map((row) => [String(row._id ?? ''), Number(row.count ?? 0)])
-    );
-    const kept = rows.filter(
-      (row) =>
-        (byName.get(String(row.name ?? '').toLowerCase()) ?? 0) >=
-        MIN_LISTED_PRODUCTS
-    );
+    const globalCounts = await countProductsByCategory();
+    const departmentCounts = department
+      ? await countProductsByCategory(department)
+      : globalCounts;
+
+    const kept = rows.filter((row) => {
+      const key = categoryCountKey(row.name);
+      const listed = (globalCounts.get(key) ?? 0) >= MIN_LISTED_PRODUCTS;
+      if (!listed) return false;
+      if (!department) return true;
+      // Hide chips that would open an empty shop for this department.
+      return (departmentCounts.get(key) ?? 0) > 0;
+    });
     return withShortNames(kept);
   }
 
