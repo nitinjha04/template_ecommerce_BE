@@ -13,6 +13,30 @@ const JUNK_LEAF =
 export const isPathStyleCategory = (value?: string | null): boolean =>
   String(value ?? '').includes('>');
 
+const WOMEN_CATEGORY_PREFIX = /^women(['’]s)?\s+/i;
+const MEN_CATEGORY_PREFIX = /^men(['’]s)?\s+/i;
+
+export const isMenPrefixedCategory = (value?: string | null): boolean =>
+  MEN_CATEGORY_PREFIX.test(String(value ?? '').trim());
+
+export const isWomenPrefixedCategory = (value?: string | null): boolean =>
+  WOMEN_CATEGORY_PREFIX.test(String(value ?? '').trim());
+
+/** Live men/women shops classify unprefixed names such as "hats" as shared. */
+export const withWomenCategoryPrefix = (value?: string | null): string => {
+  const text = String(value ?? '').trim();
+  if (!text || isWomenPrefixedCategory(text) || isMenPrefixedCategory(text)) {
+    return text;
+  }
+  return `women ${text}`;
+};
+
+export const stripWomenCategoryPrefix = (value?: string | null): string => {
+  const text = String(value ?? '').trim();
+  const stripped = text.replace(WOMEN_CATEGORY_PREFIX, '').trim();
+  return stripped || text;
+};
+
 export const shortenCategoryLabel = (value?: string | null): string => {
   const text = String(value ?? '').trim();
   if (!text) return '';

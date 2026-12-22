@@ -1,9 +1,15 @@
 import { FilterQuery } from 'mongoose';
 import { Category, ICategory, IProduct, Product } from '../models';
 import { ApiError } from '../utils/ApiError';
-import { shortenCategoryLabel } from '../utils/category-label';
+import {
+  isMenPrefixedCategory,
+  shortenCategoryLabel,
+  withWomenCategoryPrefix,
+} from '../utils/category-label';
 import { slugify } from '../utils/slug';
 import { mergeStoreFilter, withStoreId } from '../utils/storeScope';
+import { getStoreContext } from '../context/store.context';
+import { normalizeStoreDomain } from '../utils/storeDomain';
 
 const ensureUniqueSlug = async (
   base: string,
@@ -110,7 +116,32 @@ export class CategoryService {
       // Hide chips that would open an empty shop for this department.
       return (departmentCounts.get(key) ?? 0) > 0;
     });
-    return withShortNames(kept);
+    const named = withShortNames(kept);
+    if (department) return named;
+
+    // Live Clauneck fetches /categories once, then keeps unprefixed names
+    // such as "hats" under Men. Label women-only categories so that cached
+    // client filter hides empty Men chips without a storefront rebuild.
+    const storeDomain = normalizeStoreDomain(
+      getStoreContext()?.storeDomain ?? ''
+    );
+    if (storeDomain !== 'clauneckshop.in') return named;
+
+    const menPrefixedCount = named.filter((row) =>
+      isMenPrefixedCategory(row.name)
+    ).length;
+    if (menPrefixedCount < 3) return named;
+
+    const menCounts = await countProductsByCategory('men');
+    const womenCounts = await countProductsByCategory('women');
+    return named.map((row) => {
+      const key = categoryCountKey(row.name);
+      const menCount = menCounts.get(key) ?? 0;
+      const womenCount = womenCounts.get(key) ?? 0;
+      if (menCount > 0 || womenCount === 0) return row;
+      row.name = withWomenCategoryPrefix(row.name);
+      return row;
+    });
   }
 
   static async listAll(): Promise<ICategory[]> {

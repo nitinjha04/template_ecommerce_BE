@@ -4,7 +4,10 @@ import { ApiError } from "../utils/ApiError";
 import { slugify } from "../utils/slug";
 import { CategoryService } from "./category.service";
 import { applySearchOr } from "../utils/pagination";
-import { shortenCategoryLabel } from "../utils/category-label";
+import {
+  shortenCategoryLabel,
+  stripWomenCategoryPrefix,
+} from "../utils/category-label";
 import { normalizeProductImages } from "../utils/productImages";
 import { serializeProducts } from "../utils/serializeProduct";
 import { getStoreId } from "../context/store.context";
@@ -81,7 +84,12 @@ const buildProductFilter = (
     filter.isPublished = { $ne: false };
   }
 
-  if (query.category) filter.category = query.category;
+  if (query.category) {
+    const requested = String(query.category).trim();
+    const stored = stripWomenCategoryPrefix(requested);
+    filter.category =
+      stored !== requested ? { $in: [requested, stored] } : requested;
+  }
 
   const gender = departmentFilter(query.department);
   if (gender) {
@@ -106,14 +114,16 @@ const buildProductFilter = (
   }
 
   if (query.subcategories?.length && !omit.includes("subcategories")) {
+    const requested = query.subcategories
+      .map((name) => String(name).trim())
+      .filter(Boolean);
+    const stored = requested.map((name) => stripWomenCategoryPrefix(name));
     const leaves = [
       ...new Set(
-        query.subcategories
-          .map((name) => shortenCategoryLabel(name))
-          .filter(Boolean),
+        stored.map((name) => shortenCategoryLabel(name)).filter(Boolean),
       ),
     ];
-    const names = [...query.subcategories, ...leaves];
+    const names = [...new Set([...requested, ...stored, ...leaves])];
     const escaped = leaves
       .map((leaf) => leaf.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
       .join("|");
